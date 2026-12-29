@@ -30,18 +30,18 @@ stages:
       - data/preprocessed/test_trans.csv
       - models/preprocessor.joblib
 
-  # train:
-  #   cmd: python src/models/train.py
-  #   deps:
-  #     - src/models/train.py
-  #     - data/processed/train_trans.csv
-  #   params:
-  #     - Train.Random_Forest
-  #     - Train.LightGBM
-  #   outs:
-  #     - models/model.joblib
-  #     - models/power_transformer.joblib
-  #     - models/stacking_regressor.joblib
+  train:
+    cmd: python src/data_training.py
+    deps:
+      - src/data_training.py
+      - data/preprocessed/train_trans.csv
+    params:
+      - Train.Random_Forest
+      - Train.LightGBM
+    outs:
+      - models/model.joblib
+      - models/power_transformer.joblib
+      - models/stacking_regressor.joblib
 
   # evaluation:
   #   cmd: python src/models/evaluation.py
