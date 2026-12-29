@@ -1,0 +1,5 @@
+outs:
+- md5: a5113aa2051a8052121cced9b68df423
+  size: 8402904
+  hash: md5
+  path: swiggy_cleaned.csv
