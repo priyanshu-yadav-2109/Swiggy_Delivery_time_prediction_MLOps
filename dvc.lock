@@ -1,0 +1,42 @@
+schema: '2.0'
+stages:
+  data_cleaning:
+    cmd: python src/data_cleaning.py
+    deps:
+    - path: data/raw/swiggy.csv
+      hash: md5
+      md5: 55bd6cc42f2360b5de9569cf9cbd8342
+      size: 7726618
+    - path: src/data_cleaning.py
+      hash: md5
+      md5: 6d6ebd23c0dbe6f0106976610a22947e
+      size: 9533
+    outs:
+    - path: data/processed/swiggy_cleaned.csv
+      hash: md5
+      md5: 4918716e52fc57babdcd400dfb3c3f29
+      size: 4508527
+  data_preparation:
+    cmd: python src/data_preparation.py
+    deps:
+    - path: data/processed/swiggy_cleaned.csv
+      hash: md5
+      md5: 4918716e52fc57babdcd400dfb3c3f29
+      size: 4508527
+    - path: src/data_preparation.py
+      hash: md5
+      md5: 0a266f26a297e6f797c0550a6e213223
+      size: 3023
+    params:
+      params.yaml:
+        Data_Preparation.random_state: 42
+        Data_Preparation.test_size: 0.25
+    outs:
+    - path: data/interim/test.csv
+      hash: md5
+      md5: 24cf5821e6c755f17a94348a51328fcd
+      size: 1127292
+    - path: data/interim/train.csv
+      hash: md5
+      md5: 133bb1440b14ffc02c2c9e23065e9c9e
+      size: 3381434

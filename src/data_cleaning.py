@@ -1,14 +1,46 @@
 import numpy as np
 import pandas as pd
 from pathlib import Path
+import logging
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# create logger
+logger = logging.getLogger("data_cleaning")
+logger.setLevel(logging.INFO)
 
-RAW_DATA_PATH = PROJECT_ROOT / "data" / "raw"
-PROCESSED_DATA_PATH = PROJECT_ROOT / "data" / "processed"
+# console handler
+handler = logging.StreamHandler()
+handler.setLevel(logging.INFO)
+
+# add handler to logger
+logger.addHandler(handler)
+
+# create a fomratter
+formatter = logging.Formatter(fmt='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+# add formatter to handler
+handler.setFormatter(formatter)
+
+columns_to_drop =  ['rider_id',
+                    'restaurant_latitude',
+                    'restaurant_longitude',
+                    'delivery_latitude',
+                    'delivery_longitude',
+                    'order_date',
+                    "order_time_hour",
+                    "order_day",
+                    "city_name",
+                    "order_day_of_week",
+                    "order_month"]
 
 
-def change_column_names(data: pd.DataFrame):
+def load_data(data_path: Path) -> pd.DataFrame:
+    try:
+        df = pd.read_csv(data_path)
+        return df
+    except FileNotFoundError:
+        logger.error(f"The file to load does not exist: {data_path}")
+        raise
+
+def change_column_names(data: pd.DataFrame) -> pd.DataFrame:
     return (
         data.rename(str.lower,axis=1)
         .rename({
@@ -26,7 +58,7 @@ def change_column_names(data: pd.DataFrame):
     )
 
 
-def data_cleaning(data: pd.DataFrame):
+def data_cleaning(data: pd.DataFrame) -> pd.DataFrame:
     minors_data = data.loc[data['age'].astype('float') < 18]
     minor_index = minors_data.index.tolist()
     six_star_data = data.loc[data['ratings'] == "6"]
@@ -97,7 +129,7 @@ def data_cleaning(data: pd.DataFrame):
     
     
     
-def clean_lat_long(data: pd.DataFrame, threshold=1):
+def clean_lat_long(data: pd.DataFrame, threshold: float=1.0) -> pd.DataFrame:
     location_columns = ['restaurant_latitude',
                         'restaurant_longitude',
                         'delivery_latitude',
@@ -115,7 +147,7 @@ def clean_lat_long(data: pd.DataFrame, threshold=1):
     
     
 # extract day, day name, month and year
-def extract_datetime_features(ser):
+def extract_datetime_features(ser: pd.Series) -> pd.DataFrame:
     date_col = pd.to_datetime(ser,dayfirst=True)
 
     return (
@@ -129,15 +161,18 @@ def extract_datetime_features(ser):
             }
         ))
     
+
     
-def time_of_day(ser):
+def time_of_day(ser: pd.Series):
 
     return(
         pd.cut(ser,bins=[0,6,12,17,20,24],right=True,
                labels=["after_midnight","morning","afternoon","evening","night"])
     )
 
-def calculate_haversine_distance(df):
+
+
+def calculate_haversine_distance(df: pd.DataFrame) -> pd.DataFrame:
     location_columns = ['restaurant_latitude',
                         'restaurant_longitude',
                         'delivery_latitude',
@@ -164,7 +199,8 @@ def calculate_haversine_distance(df):
             distance = distance)
     )
 
-def create_distance_type(data: pd.DataFrame):
+
+def create_distance_type(data: pd.DataFrame) -> pd.DataFrame:
     return(
         data
         .assign(
@@ -173,7 +209,14 @@ def create_distance_type(data: pd.DataFrame):
     ))
 
 
-def perform_data_cleaning(data: pd.DataFrame, saved_data_path="data/processed/swiggy_cleaned.csv"):
+
+def drop_columns(data: pd.DataFrame, columns: list) -> pd.DataFrame:
+    df = data.drop(columns=columns)
+    return df
+ 
+    
+    
+def perform_data_cleaning(data: pd.DataFrame, saved_data_path: Path) -> None:
     
     cleaned_data = (
         data
@@ -182,28 +225,32 @@ def perform_data_cleaning(data: pd.DataFrame, saved_data_path="data/processed/sw
         .pipe(clean_lat_long)
         .pipe(calculate_haversine_distance)
         .pipe(create_distance_type)
+        .pipe(drop_columns,columns=columns_to_drop)
     )
     
-      # Create processed directory if it doesn't exist
-    PROCESSED_DATA_PATH.mkdir(parents=True, exist_ok=True)
-
-    # Save cleaned data
-    output_path = PROCESSED_DATA_PATH / "swiggy_cleaned.csv"
-
-    cleaned_data.to_csv(output_path, index=False)
-
-    print(f"Cleaned data saved successfully: {output_path}")
-
-    return cleaned_data
+    # save the data
+    cleaned_data.to_csv(saved_data_path,index=False)
     
     
 
 if __name__ == "__main__":
-    # data path for data
-    DATA_PATH = RAW_DATA_PATH / "swiggy.csv"
-
-    # read the data from path
-    df = pd.read_csv(DATA_PATH)
-    print('swiggy data loaded successfuly')
+    # root path
+    root_path = Path(__file__).parent.parent
+    # data save directory
+    cleaned_data_save_dir = root_path / "data" / "processed"
+    # make directory if not exits
+    cleaned_data_save_dir.mkdir(exist_ok=True,parents=True)
+    # cleaned data file name
+    cleaned_data_filename = "swiggy_cleaned.csv"
+    # data save path
+    cleaned_data_save_path = cleaned_data_save_dir / cleaned_data_filename
+    # data load path
+    data_load_path = root_path / "data" / "raw" / "swiggy.csv"
     
-    perform_data_cleaning(df)
+    # load the data
+    df = load_data(data_load_path)
+    logger.info("Data read successfully")
+    
+    # clean the data and save
+    perform_data_cleaning(data=df, saved_data_path=cleaned_data_save_path)
+    logger.info("Data cleaned and saved")
